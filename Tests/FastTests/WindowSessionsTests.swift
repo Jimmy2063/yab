@@ -7,6 +7,28 @@ struct WindowSessionsTests {
         Session.Entry(url: url, title: url, pin: nil, name: nil, seen: nil)
     }
 
+    @Test func freshStartKeepsPinsAndKeptTabsAndRemapsTheirPairs() {
+        var pinned = entry("https://example.com/pinned")
+        pinned.pin = "P"
+        var kept = entry("https://example.com/kept")
+        kept.kept = true
+        let ordinaryA = entry("https://example.com/a")
+        let ordinaryB = entry("https://example.com/b")
+        let saved = Session.Shape(tabs: [ordinaryA, pinned, kept, ordinaryB], active: 3,
+                                  pairs: [
+                                    Session.Pair(first: 0, second: 1, share: 0.5),
+                                    Session.Pair(first: 1, second: 2, share: 0.4)
+                                  ])
+
+        let fresh = saved.startingFresh()
+
+        #expect(fresh.tabs.map(\.url) == [pinned.url, kept.url])
+        #expect(fresh.front == nil)
+        #expect(fresh.pairs?.map(\.first) == [0])
+        #expect(fresh.pairs?.map(\.second) == [1])
+        #expect(fresh.pairs?.map(\.share) == [0.4])
+    }
+
     @Test func windowsKeepIndependentTabsAndSelection() {
         let first = UUID(), second = UUID()
         defer {

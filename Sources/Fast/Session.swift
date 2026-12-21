@@ -1,5 +1,12 @@
 import Foundation
 
+enum SessionStart: String, CaseIterable {
+    case restore
+    case fresh
+
+    static let key = "session.start"
+}
+
 // What was open last time. A list of addresses and their names, and which one
 // you were looking at, nothing else, because everything else is either on the
 // page or in the history file next door.
@@ -275,4 +282,16 @@ extension Session.Shape {
     /// The place of the tab in front, below zero for a shared pin, nil when
     /// the row was left with none.
     var front: Int? { nothingInFront == true ? nil : active }
+
+    /// A fresh start keeps intentional pins and kept tabs, not the ordinary
+    /// tabs from the previous session.
+    func startingFresh() -> Session.Shape {
+        let retained = tabs.indices.filter { tabs[$0].pin != nil || tabs[$0].kept == true }
+        let indices = Dictionary(uniqueKeysWithValues: retained.enumerated().map { ($0.element, $0.offset) })
+        let pairs = self.pairs?.compactMap { pair -> Session.Pair? in
+            guard let first = indices[pair.first], let second = indices[pair.second] else { return nil }
+            return Session.Pair(first: first, second: second, share: pair.share)
+        }
+        return Session.Shape(tabs: retained.map { tabs[$0] }, front: nil, pairs: pairs)
+    }
 }
