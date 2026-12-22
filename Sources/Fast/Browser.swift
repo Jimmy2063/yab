@@ -3306,9 +3306,7 @@ final class Browser: NSObject, ObservableObject, Relaying {
         // existing Pins Off heir/home before its row is read. Its profile
         // and sign-in choice are unchanged (SharedPins.handBack).
         if windowID == nil, !blank, !(prefs.usesSpaces && prefs.pinsEverySpace) { SharedPins.handBack(to: homeSpaceID) }
-        var row = windowID == nil
-            ? Startup.stage("session") { loadRow(spaceID, startingFresh: prefs.sessionStart == .fresh) }
-            : loadRow(spaceID)
+        var row = windowID == nil ? Startup.stage("session") { loadRow(spaceID) } : loadRow(spaceID)
         if showsShared(spaceID) { row = joinShared(row, along: [], fromShowing: false) }
         guard !row.tabs.isEmpty else {
             // Nothing to show: no tab, the field on the window's own ground.
@@ -3353,7 +3351,7 @@ final class Browser: NSObject, ObservableObject, Relaying {
     /// A space's row as it was last written, its tabs asleep, made with
     /// that space's sign-ins, and its pairs side by side. The shared pins'
     /// row is one file for every window (SharedPins.swift).
-    func loadRow(_ space: UUID, startingFresh: Bool = false) -> Parked {
+    func loadRow(_ space: UUID) -> Parked {
         guard windowPurpose == .normal else { return Parked(tabs: [], active: nil) }
         let shared = space == Space.pinsID
         var saved = Session.read(space: space, window: shared ? nil : windowID)
@@ -3369,11 +3367,15 @@ final class Browser: NSObject, ObservableObject, Relaying {
             strays = joined.strays
             fresh = joined.fresh && keyed > 0
         }
-        if startingFresh {
+        if prefs.sessionStart == .fresh {
+            let currentRunIDs = Session.currentRunTabIDs(space: space, window: shared ? nil : windowID)
+            let shouldKeep: (Session.Entry) -> Bool = {
+                $0.pin != nil || $0.kept == true || $0.id.map(currentRunIDs.contains) == true
+            }
             let listed = max(0, keyed - strays)
-            let keptListed = saved.tabs.prefix(listed).filter { $0.pin != nil || $0.kept == true }.count
-            let keptStrays = saved.tabs.dropFirst(listed).prefix(strays).filter { $0.pin != nil || $0.kept == true }.count
-            saved = saved.startingFresh()
+            let keptListed = saved.tabs.prefix(listed).filter(shouldKeep).count
+            let keptStrays = saved.tabs.dropFirst(listed).prefix(strays).filter(shouldKeep).count
+            saved = saved.startingFresh(preserving: currentRunIDs)
             keyed = keptListed + keptStrays
             strays = keptStrays
             fresh = fresh && keyed > 0

@@ -132,14 +132,44 @@ enum Session {
         return Store.file("session-\(space.uuidString).json")
     }
 
+    private static let launchTabsLock = NSLock()
+    private static var tabsAtLaunch: [URL: Set<String>] = [:]
+    private static var tabsAddedThisRun: [URL: Set<String>] = [:]
+
+    private static func ids(in shape: Shape) -> Set<String> { Set(shape.tabs.compactMap(\.id)) }
+
+    private static func rememberAtLaunch(_ shape: Shape, in file: URL) {
+        launchTabsLock.lock(); defer { launchTabsLock.unlock() }
+        if tabsAtLaunch[file] == nil { tabsAtLaunch[file] = ids(in: shape) }
+    }
+
+    private static func needsLaunchSnapshot(in file: URL) -> Bool {
+        launchTabsLock.lock(); defer { launchTabsLock.unlock() }
+        return tabsAtLaunch[file] == nil
+    }
+
+    private static func rememberWrite(_ shape: Shape, replacing previous: Shape?, in file: URL) {
+        launchTabsLock.lock(); defer { launchTabsLock.unlock() }
+        if tabsAtLaunch[file] == nil { tabsAtLaunch[file] = ids(in: previous ?? Shape(tabs: [], active: 0)) }
+        let atLaunch = tabsAtLaunch[file] ?? []
+        tabsAddedThisRun[file, default: []].formUnion(ids(in: shape).subtracting(atLaunch))
+    }
+
+    static func currentRunTabIDs(space: UUID?, window: UUID? = nil) -> Set<String> {
+        let file = file(space, window: window)
+        launchTabsLock.lock(); defer { launchTabsLock.unlock() }
+        return tabsAddedThisRun[file] ?? []
+    }
+
     /// The row as last written: a row written a moment ago reads back as
     /// written, from memory while its write is still queued, without
     /// waiting for it, and from the disk once it has landed.
     static func read(space: UUID? = nil, window: UUID? = nil) -> Shape {
         MainBudget.chunk("session.read") {
             let file = file(space, window: window)
-            if let queued = queued(file) { return queued }
-            return readFile(file)
+            let shape = queued(file) ?? readFile(file)
+            rememberAtLaunch(shape, in: file)
+            return shape
         }
     }
 
@@ -226,6 +256,8 @@ enum Session {
         let file = Session.file(space, window: window)
         let old = source.map { Session.file($0) }.flatMap { $0 == file ? nil : $0 }
         let empty = Shape(tabs: [], active: 0)
+        let previous = needsLaunchSnapshot(in: file) ? queued(file) ?? readFile(file) : nil
+        rememberWrite(shape, replacing: previous, in: file)
         asked(file, shape)
         let put = { MainBudget.chunk("session.write") {
             defer { landed(file) }
@@ -283,15 +315,22 @@ extension Session.Shape {
     /// the row was left with none.
     var front: Int? { nothingInFront == true ? nil : active }
 
-    /// A fresh start keeps intentional pins and kept tabs, not the ordinary
-    /// tabs from the previous session.
-    func startingFresh() -> Session.Shape {
-        let retained = tabs.indices.filter { tabs[$0].pin != nil || tabs[$0].kept == true }
+    /// A fresh start keeps intentional pins and kept tabs, and tabs added
+    /// since this process began, not ordinary tabs from the last session.
+    func startingFresh(preserving currentRunIDs: Set<String> = []) -> Session.Shape {
+        let retained = tabs.indices.filter {
+            tabs[$0].pin != nil || tabs[$0].kept == true || tabs[$0].id.map(currentRunIDs.contains) == true
+        }
         let indices = Dictionary(uniqueKeysWithValues: retained.enumerated().map { ($0.element, $0.offset) })
         let pairs = self.pairs?.compactMap { pair -> Session.Pair? in
             guard let first = indices[pair.first], let second = indices[pair.second] else { return nil }
             return Session.Pair(first: first, second: second, share: pair.share)
         }
-        return Session.Shape(tabs: retained.map { tabs[$0] }, front: nil, pairs: pairs)
+        let front = self.front.flatMap { front -> Int? in
+            guard front >= 0, tabs.indices.contains(front),
+                  let id = tabs[front].id, currentRunIDs.contains(id) else { return nil }
+            return indices[front]
+        }
+        return Session.Shape(tabs: retained.map { tabs[$0] }, front: front, pairs: pairs)
     }
 }
