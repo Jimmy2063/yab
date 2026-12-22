@@ -155,10 +155,15 @@ enum Session {
         tabsAddedThisRun[file, default: []].formUnion(ids(in: shape).subtracting(atLaunch))
     }
 
-    static func currentRunTabIDs(space: UUID?, window: UUID? = nil) -> Set<String> {
-        let file = file(space, window: window)
+    static func currentRunTabIDs(space: UUID?, window: UUID? = nil, including windows: [UUID?] = []) -> Set<String> {
+        let rowFile = file(space, window: window)
+        let sharedFiles = windows.map { file(space, window: $0) }
         launchTabsLock.lock(); defer { launchTabsLock.unlock() }
-        return tabsAddedThisRun[file] ?? []
+        var ids = tabsAddedThisRun[rowFile] ?? []
+        for sharedFile in sharedFiles {
+            ids.formUnion(tabsAddedThisRun[sharedFile] ?? [])
+        }
+        return ids
     }
 
     /// The row as last written: a row written a moment ago reads back as
