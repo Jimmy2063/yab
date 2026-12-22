@@ -307,11 +307,15 @@ final class BrowserWindows: ObservableObject {
         menuRevision += 1
         if id == Self.primaryID, !restored {
             restored = true
-            let reopen = shown.open
+            let reopen = Self.windowsToRestore(shown.open, sessionStart: browser.prefs.sessionStart)
             DispatchQueue.main.async { [weak self] in
                 for id in reopen { self?.open(id: id, restoring: true) }
             }
         }
+    }
+
+    static func windowsToRestore(_ ids: [UUID], sessionStart: SessionStart) -> [UUID] {
+        sessionStart == .fresh ? [] : ids
     }
 
     /// A new window's size, where nothing else gives it one.

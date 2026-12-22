@@ -7,6 +7,12 @@ struct WindowSessionsTests {
         Session.Entry(url: url, title: url, pin: nil, name: nil, seen: nil)
     }
 
+    @MainActor @Test func freshStartDoesNotReopenPreviousWindows() {
+        let previous = [UUID(), UUID()]
+        #expect(BrowserWindows.windowsToRestore(previous, sessionStart: .fresh).isEmpty)
+        #expect(BrowserWindows.windowsToRestore(previous, sessionStart: .restore) == previous)
+    }
+
     @Test func freshStartKeepsPinsKeptAndCurrentRunTabsAndRemapsTheirPairs() {
         var pinned = entry("https://example.com/pinned")
         pinned.pin = "P"
