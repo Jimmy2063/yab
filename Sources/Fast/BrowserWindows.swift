@@ -148,6 +148,7 @@ final class BrowserWindows: ObservableObject {
     private var shown = Saved()
     private var restored = false
     private var quitting = false
+    private var sessionStartRun = SessionStartRun()
     private var watches: [UUID: [NSObjectProtocol]] = [:]
     private var menuWatches: [UUID: Set<AnyCancellable>] = [:]
     /// A closed window's watch for the end of its closing (endEventTurns).
@@ -162,6 +163,10 @@ final class BrowserWindows: ObservableObject {
         } else if FileManager.default.fileExists(atPath: file.path) {
             Store.quarantine(file)
         }
+    }
+
+    func sessionStartForCurrentRun(_ preference: SessionStart) -> SessionStart {
+        Store.testing ? preference : sessionStartRun.capture(preference)
     }
 
     static let primaryID = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
@@ -307,11 +312,12 @@ final class BrowserWindows: ObservableObject {
         menuRevision += 1
         if id == Self.primaryID, !restored {
             restored = true
-            if browser.prefs.sessionStart == .fresh {
+            let sessionStart = sessionStartForCurrentRun(browser.prefs.sessionStart)
+            if sessionStart == .fresh {
                 shown.open = Self.openWindowsAfterFreshStart(shown.open)
                 save()
             }
-            let reopen = Self.windowsToRestore(shown.open, sessionStart: browser.prefs.sessionStart)
+            let reopen = Self.windowsToRestore(shown.open, sessionStart: sessionStart)
             DispatchQueue.main.async { [weak self] in
                 for id in reopen { self?.open(id: id, restoring: true) }
             }

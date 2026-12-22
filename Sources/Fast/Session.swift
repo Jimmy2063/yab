@@ -7,6 +7,16 @@ enum SessionStart: String, CaseIterable {
     static let key = "session.start"
 }
 
+struct SessionStartRun {
+    private(set) var choice: SessionStart?
+
+    mutating func capture(_ choice: SessionStart) -> SessionStart {
+        if let captured = self.choice { return captured }
+        self.choice = choice
+        return choice
+    }
+}
+
 // What was open last time. A list of addresses and their names, and which one
 // you were looking at, nothing else, because everything else is either on the
 // page or in the history file next door.

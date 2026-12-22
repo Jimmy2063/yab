@@ -9,6 +9,9 @@ struct WindowSessionsTests {
 
     @MainActor @Test func freshStartDoesNotReopenPreviousWindows() {
         let previous = [UUID(), UUID()]
+        var run = SessionStartRun()
+        #expect(run.capture(.restore) == .restore)
+        #expect(run.capture(.fresh) == .restore)
         #expect(BrowserWindows.windowsToRestore(previous, sessionStart: .fresh).isEmpty)
         #expect(BrowserWindows.windowsToRestore(previous, sessionStart: .restore) == previous)
         #expect(BrowserWindows.openWindowsAfterFreshStart([BrowserWindows.primaryID] + previous) == [BrowserWindows.primaryID])

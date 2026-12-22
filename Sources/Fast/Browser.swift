@@ -3367,7 +3367,8 @@ final class Browser: NSObject, ObservableObject, Relaying {
             strays = joined.strays
             fresh = joined.fresh && keyed > 0
         }
-        if prefs.sessionStart == .fresh {
+        let sessionStart = BrowserWindows.shared.sessionStartForCurrentRun(prefs.sessionStart)
+        if sessionStart == .fresh {
             let sharedWindows = !shared && sharesKept
                 ? BrowserWindows.shared.normalBrowsers.map(\.windowID) : []
             let currentRunIDs = Session.currentRunTabIDs(space: space, window: shared ? nil : windowID,
