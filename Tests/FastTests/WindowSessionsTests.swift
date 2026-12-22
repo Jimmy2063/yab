@@ -11,6 +11,8 @@ struct WindowSessionsTests {
         let previous = [UUID(), UUID()]
         #expect(BrowserWindows.windowsToRestore(previous, sessionStart: .fresh).isEmpty)
         #expect(BrowserWindows.windowsToRestore(previous, sessionStart: .restore) == previous)
+        #expect(BrowserWindows.openWindowsAfterFreshStart([BrowserWindows.primaryID] + previous) == [BrowserWindows.primaryID])
+        #expect(BrowserWindows.openWindowsAfterFreshStart(previous).isEmpty)
     }
 
     @Test func freshStartKeepsPinsKeptAndCurrentRunTabsAndRemapsTheirPairs() {

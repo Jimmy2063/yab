@@ -307,11 +307,19 @@ final class BrowserWindows: ObservableObject {
         menuRevision += 1
         if id == Self.primaryID, !restored {
             restored = true
+            if browser.prefs.sessionStart == .fresh {
+                shown.open = Self.openWindowsAfterFreshStart(shown.open)
+                save()
+            }
             let reopen = Self.windowsToRestore(shown.open, sessionStart: browser.prefs.sessionStart)
             DispatchQueue.main.async { [weak self] in
                 for id in reopen { self?.open(id: id, restoring: true) }
             }
         }
+    }
+
+    static func openWindowsAfterFreshStart(_ ids: [UUID]) -> [UUID] {
+        ids.filter { $0 == primaryID }
     }
 
     static func windowsToRestore(_ ids: [UUID], sessionStart: SessionStart) -> [UUID] {
